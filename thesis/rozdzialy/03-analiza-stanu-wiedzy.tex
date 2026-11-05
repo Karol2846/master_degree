@@ -1,33 +1,206 @@
 \chapter{Analiza stanu wiedzy}
 \label{chap:stan-wiedzy}
 
-% Wytyczne 1.2 p. 4: przegląd literatury KRYTYCZNY (opinia autora o publikacjach, ocena jakości
-% i przydatności źródeł, rozbieżności wyników — nie streszczenie cudzych tekstów), opracowany
-% PROBLEMOWO (wokół zagadnień badawczych), wskazujący obszary zbadane / częściowo zbadane lub
-% sporne / niezbadane. Konkluzja: obszary, w których podjęcie badań jest uzasadnione.
-%
-% Podrozdziały poniżej to propozycja — zmień według potrzeb.
 
 \section{Metody porównywania języków programowania}
+\label{sec:metody-porownywania}
 
-% TODO
+Wydajności języka programowania nie da się zmierzyć bezpośrednio, eksperyment zawsze jest uruchamiany na konkretnej maszynie, z konkretnym kompilatorem, systemem operacyjnym, bibliotekami i środowiskiem uruchomieniowym.
+Wynik porównania zależy więc m.in. od tego, jak powstały (i były uruchamiane) porównywane programy i na ile są równoważne.
+
+Pereira i in\. w swojej pracy~\cite{pereira2021} mierzyli czas wykonania, pamięć szczytową i zużycie energii programów z Computer Language Benchmarks Game (CLBG) w 27 językach, na podstawie wyników ułożyli rankingi języków.
+Dla każdego zadania wybrano najszybszą wersję z CLBG, a zestaw uzupełniono 9 zadaniami z Rosetta Code.
+Uzyskane wyniki dla Javy i Rusta prezentowane są w podrozdziale~\ref{sec:porownania-java-rust}.
+
+CLBG składa się z relatywnie prostych, od 22 do 287 wierszy kodu, programów obliczeniowych, które wbrew deklaracji Pereiry i in\. nie realizują zadań w jednakowy sposób, co wykazali autorzy~\cite{vankempen2025}.
+Van Kempen i in\. odtworzyli pomiary z~\cite{pereira2021}, na nowszych wersjach języków (m.in\. OpenJDK 21.0.4 i Rust 1.81.0), a ich wyniki pokazują, że różnice wynikały m.in\. z użycia innych mechanizmów z bibliotek oraz równoległości programów, a nie z właściwości samych języków.
+W zadaniu regex-redux program napisany w C++ był prawie 9 razy wolniejszy niż wersja w C, ponieważ korzystał z innej biblioteki do obsługi regexów (Boost zamiast PCRE).
+Z kolei program obliczający fraktal ze zbioru Mandelbrota w TypeScript (TS) działał 21 razy wolniej niż jego odpowiednik w JavaScript (JS), ponieważ działał sekwencyjnie, wersja w JS uruchomiona była na 28 rdzeniach.
+Autorzy~\cite{vankempen2025} wprowadzili poprawki w czterech programach i uruchomili je ponownie.
+Tym razem wszystkie różnice w czasach wykonania i zużyciu energii zniknęły, programy w TS działały tak samo szybko jak JS, a C++ i C dawały identyczne wyniki.
+Według autorów wyniki sugerują, że wybór języka nie ma istotnego wpływu na zużycie energii poza wpływem na czas wykonania.
+
+Autorzy LangBench~\cite{lion2022} podeszli inaczej do porównania języków.
+Sami napisali programy w C++, Go, Javie, JavaScripcie i Pythonie, a następnie utworzyli z nich 12 testów.
+Wszystkie implementacje jednej aplikacji mają takie same algorytmy i struktury danych, a autorzy starali się pisać kod idiomatyczny w każdym z języków.
+Programy napisane w Javie (OpenJDK 13) były średnio 1,43 raza wolniejsze od wersji w C++ (wersja GCC 9.3 z flagą \texttt{-O3}) i zajmowały średnio 3,38 raza więcej pamięci (RSS).
+Co ciekawe, w 3 przypadkach na 12 Java okazała się szybsza od C++.
+Lion i in\. zaznaczają też, że wyniki zależą od biegłości autorów w każdym z języków.
+
+Ray i in.~\cite{ray2014} przeprowadzili analizę statystyczną na 729 projektach z GitHub.
+Analiza wskazała na powiązanie między niektórymi językami programowania a liczbą błędów w kodzie.
+Ten sam zbiór danych, Furia, Torkar i Feldt~\cite{furia2022} przeanalizowali modelami bayesowskimi, uzyskując inne wnioski.
+Według autorów przewaga jednego języka nad innym często zależy od warunków użycia, np\. rozmiaru projektu, zespołu i liczby programistów, nie da się stwierdzić, który język jest bardziej podatny na błędy, przynajmniej na tym zbiorze danych.
+Badanie nie dotyczy wydajności, ale pokazuje trudności w interpretacji danych, wpływ języka trudno oddzielić od cech projektu, w którym go użyto.
+
+W opisanych wyżej pracach największą równoważność implementacji udało się osiągnąć w pracy Liona i in.~\cite{lion2022}, w której autorzy sami napisali programy w pięciu językach według jednej specyfikacji.
+Zarówno rankingi oparte na CLBG, jak i analiza projektów z GitHub pokazują, że wyniki porównania języków często zakłócają różnice w implementacji programów, środowisko uruchomieniowe i cechy samych projektów.
 
 \section{Pomiar wydajności programów w środowiskach z kompilacją JIT}
+\label{sec:pomiar-jit}
 
-% TODO
+Czas działania programu w Javie zależy od tego, czy pomiar obejmuje rozgrzewanie (ang. \textit{warm-up}) maszyny wirtualnej.
+Na początku działania programu Maszyna Wirtualna Javy (JVM) zbiera profile wykonania metod.
+Metody które zajmują najwięcej czasu procesora, kompilator w locie (ang. \textit{just-in-time}, JIT) tłumaczy, z kodu bajtowego na kod maszynowy~\cite{jep515}.
+Dopóki rozgrzewanie się nie skończy, program w Javie działa wolniej~\cite{jep515}.
+
+Pomiary wydajności w Javie powinno wykonywać się więc w stanie ustalonym (ang. \textit{steady state}) w którym powinien działać najszybciej.
+Barrett i in.~\cite{barrett2017} sprawdzili, czy taki stan rzeczywiście następuje.
+Autorzy wybrali znane mikrobenchmarki i uruchomili je na 7 maszynach wirtualnych (ang. \textit{virtual-machine}, VM) różnych języków, w tym JVM, na 3 maszynach fizycznych.
+Najwyższą wydajność (stan ustalony) osiągnęło tylko 30--43,5\% par VM i benchmarku, zależnie od komputera i systemu.
+Sugerowana przez Georgesa i in\.~\cite{georges2007} heurystyka wskazała stan ustalony także w 78,1\% procesów, w których według Barretta i in\. on nie wystąpił~\cite{barrett2017}.
+
+W Java Microbenchmark Harnes (JMH) można skonfigurować liczbę iteracji rozgrzewających i procesów JVM, tak właśnie zrobili programiści projektów open source~\cite{traini2023}.
+Traini i in\. sprawdzili na 586 mikrobenchmarkach z 30 projektów, czy konfiguracja rzeczywiście obejmuje całe rozgrzewanie.
+Każdy test był odpalany przez nich na 10 procesach, trwających co najmniej 5 minut, początek stanu ustalonego był wyznaczany automatycznie.
+Prawie 11\% benhmarków nie osiągneło stanu ustalonego, w 43\% został on osiągnięty częściowo.
+W badaniu~\cite{traini2023} przeprowadzano pomiary na JDK 8 i 11, autorzy sugerują jednak, że inne wersje JVM mogą dać inne wyniki.
+
+Osobnym problemem jest wybór mierzonej fazy działania programu.
+Van Kempen i in.~\cite{vankempen2025} uruchamiali programy CLBG w Javie wielokrotnie w jednym procesie.
+Pierwsza iteracja programu mandelbrot trwała 2,7 raza dłużej niż średnia z 15 iteracji, a programu fannkuch-redux 1,4 raza dłużej.
+Według autorów na pierwszą iterację, poza rozgrzewaniem, może wpłynąć interpretacja kodu bajtowego oraz inicjalizacja pamięci i odśmiecacza pamięci (GC).
+Badaniem, które odróżnia pierwszy pomiar od reszty pomiarów (już na rozgrzanej JVM) jest praca Blackburna i in\.~\cite{blackburn2025}.
+Według nich wybór fazy powinien wynikać z tez, które badanie ma uzasadnić.
+W zestawie DaCapo Chopin na domyślnym rozmiarze obciążenia JVM była rozgrzana dopiero w 5\. iteracji, natomiast dla obciążeń \textit{large} i \textit{vlarge} już w pierwszej.
+
+W nowszych wersjach JDK koszt startu i rozgrzewania jest przenoszony do uruchomienia treningowego~\cite{jep483,jep515}.
+JEP 483 wprowadził w JDK 24 pamięć podręczną AOT (ang. \textit{ahead-of-time cache}), dzięki czemu klasy mogą być wczytane i połączone z wyprzedzeniem, na podstawie uruchomienia  treningowego~\cite{jep483}.
+Przykładowo aplikacja Spring PetClinic skróciła czas startu o prawie 1,9 sekundy (z 4,486 s w JDK 23 na 2,604 s w JDK 24 z pamięcią podręczną AOT)
+Od JEP 515, do JVM 25 wszedł zapis w pamięci AOT profili metod.
+Dzięki temu JIT może zaraz po starcie generować kod maszynowy, bez czekania aż JVM zbierze profile podczas uruchomienia.
+Wyniki z JEP 483 i 515 pokazują, że czas działania programu w Javie rozkłada się różnie pomiędzy fazę startu, rozgrzewania i stan ustalony, rozkład ten zależy od wersji i konfiguracji JDK.
+
+GraalVM Native Image przenosi koszty startu i rozgrzewania jeszcze wcześniej, do etapu budowania programu~\cite{wimmer2019}.
+Wimmer i in\. opisali, jak narzędzie analizuje program, wykonuje kod inicjalizacji już podczas budowania, zapisuje gotową stertę i kompiluje całość z wyprzedzeniem do pliku wykonywalnego.
+Mikroserwisy typu „Hello, world!” w trzech frameworkach (Quarkus, Micronaut, Helidon) uruchamiały się w ten sposób w najwyżej 30 ms, a w HotSpot (standardowej JVM z OpenJDK) z JDK 8 i 12 w sekundę lub dłużej.
+Wydajność szczytową autorzy mierzyli osobno, bez czasu startu, na własnym prostym teście usługi REST.
+Uzyskane wyniki były bardzo bliskie wydajności z HotSpot.
+
+Rozgrzewanie i brak gwarancji osiągnięcia stanu ustalonego są dobrze udokumentowane, zarówno dla mikrobenchmarków w wielu maszynach wirtualnych~\cite{barrett2017}, jak i dla testów JMH~\cite{traini2023}.
+Sporne pozostaje natomiast, którą fazę działania programu mierzyć, ponieważ zależy to od celu badania~\cite{blackburn2025}.
+Uwzględnienie rozgrzewania i GC wyraźnie zmniejsza różnicę między programami w Javie a programami w C~\cite{vankempen2025}.
 
 \section{Automatyczne odśmiecanie pamięci a model własności}
+\label{sec:gc-a-ownership}
 
-% TODO
+Java i Rust zarządzają pamięcią dynamiczną na dwa różne sposoby.
+W Javie nieużywane obiekty zwalnia odśmiecacz pamięci (ang. \textit{garbage collector}, GC) działający w JVM.
+Rust z kolei ma unikalny model własności (ang. \textit{ownership}).
+W tym modelu każda wartość ma swojego właściciela, pamięć (którą zajmowała wartość) jest zwalniana, gdy właściciel wychodzi po za swój zakres (ang. \textit{scope})~\cite{klabnik-rustbook}.
+Autorzy Rusta twierdzą, że reguły ownership nie spowalnia programu w czasie działania (ang. \textit{runtime}) ~\cite{klabnik-rustbook}.
+
+Autorzy~\cite{cai2022} zbadali pięć produkcyjnych kolektorów OpenJDK 17 na programach z zestawu DaCapo Chopin.
+Od czasu wykonania odjęli te koszty GC, które da się zmierzyć bezpośrednio, czyli czas pauz, w których kolektor zatrzymuje wszystkie wątki aplikacji (ang. \textit{stop-the-world}), a najmniejszy otrzymany wynik uznali za koszt samej aplikacji.
+W ten sposób wyznaczyli dolną granicę narzutu GC.
+Przy umiarkowanym rozmiarze sterty (2,4 raza większej od minimalnej) GC wydłużał czas wykonania średnio co najmniej o 7--82\%, a liczbę cykli procesora o 6--92\%.
+Koszt GC silnie zależał od kolektora, najtańszy był Parallel, najdroższy ZGC, a G1 wydłużał czas wykonania co najmniej o 11\%.
+Praca porównuje Javę na różnych wersjach GC, nie da się jednak stwierdzić, ile Java traci względem języka bez GC, na przykład Rusta.
+
+Cai i in\. odnoszą się też do starszej pracy Hertza i Bergera~\cite{hertz2005}, której wyniki według nich częściowo zdezaktualizowały się wraz z rozwojem implementacji języków, architektury komputerów i zmianą obciążeń~\cite{cai2022}.
+Hertz i Berger porównali GC z jawnym zwalnianiem pamięci w tych samych programach w Javie.
+Programy uruchamiali w symulatorze procesora, na maszynie wirtualnej Jikes RVM, a wywołania \texttt{free} wstawiali w miejscach wyznaczonych na podstawie wcześniejszego uruchomienia.
+Kolektor generacyjny dorównał najlepszemu zarządzaniu jawnemu dopiero wtedy, gdy zajmował pięć razy więcej pamięci niż ono, a przy trzykrotnie większej zajętości pamięci był średnio o 17\% wolniejszy.
+
+W sterownikach sieciowych Emmericha i in.~\cite{emmerich2019} wybór języka nie wpływał istotnie na średnie ani medianę opóźnienia.
+Pauzy GC i kompilację JIT widać było przede wszystkim w ogonie rozkładu.
+
+Domyślny kolektor OpenJDK, G1, dzieli stertę na regiony i w każdym cyklu wybiera ich tyle, żeby zmieścić się w zadeklarowanym czasie pauzy, domyślnie 200 ms~\cite{oracle-g1-25}.
+Shenandoah i ZGC skracają pauzy, wykonując większość pracy współbieżnie z aplikacją~\cite{flood2016,jep333}, w założeniach ZGC pauza nie miała przekraczać 10 ms~\cite{jep333}.
+Krótkie pauzy nie gwarantują jednak małych opóźnień aplikacji.
+Ocenę kolektora na podstawie czasu pauz zamiast opóźnień Cai i in.~\cite{cai2022} uznają za jeden z typowych błędów interpretacji.
+Nowsze kolektory o krótkich pauzach są według nich wyraźnie droższe od starszych, a w części testów dawały gorsze opóźnienia niż kolektory \textit{stop-the-world} Serial i Parallel.
+Zhao, Blackburn i McKinley~\cite{zhao2022} pokazali to na wyszukiwarce Lucene przy ciasnej stercie, 1,3 raza większej od minimalnej sterty dla G1.
+Shenandoah miał tam krótsze od G1 pauzy w medianie i 99 percentylu, a mimo to 99,99 percentyl opóźnienia zapytań wyniósł u niego 127,8 ms (wobec 15,9 ms dla G1).
+Ich własny kolektor LXR (prototyp badawczy, niedostępny w standardowym JDK) miał w tym teście lepszą przepustowość i opóźnienia niż G1 i Shenandoah.
+
+W Ruście nie występuje osobna faza odśmiecania, miejsce zwolnienia pamięci wynika ze struktury kodu.
+Narzut w czasie wykonania wnoszą natomiast kontrole bezpieczeństwa, które kompilator wstawia do programu, i ograniczenia samego języka.
+Zhang i in.~\cite{zhang2022} porównali małe programy w Ruście i C implementujące te same algorytmy.
+W zestawie programów z biblioteki The Algorithms wersje w Ruście były średnio 1,96 raza wolniejsze, a ponad połowa narzutu (52,7\%) przypadała na sprawdzanie zakresów indeksów.
+Po wyłączeniu wszystkich kontroli w kompilatorze narzut spadł do 1,23 raza, resztę autorzy przypisali ograniczeniom języka, np\. braku indeksowania napisów.
 
 \section{Współbieżność i skalowalność obliczeń równoległych}
+\label{sec:wspolbieznosc}
 
-% TODO
+Programowanie współbieżne jest jedną z najtrudniejszych do opanowania sztuk w programowaniu.
+Podczas pisania programów mających zachować spójność danych i jednocześnie skrócić czas obliczeń (dzięki równoległości), mogą wyścigi o dane (ang. \textit{data race}).
+Jeżeli wyścigi występują, program może zachowywać się w sposób trudny do przewidzenia.
+Specyfikacja Javy definiuje wyścig danych jako dwa dostępy do tej samej zmiennej, z których co najmniej jeden jest zapisem, nieuporządkowane relacją \textit{happens-before}~\cite{oracle-jls-25}.
+Relację \textit{happens-before} tworzą między innymi klasy pakietu \texttt{java.util.concurrent}, na przykład działania wątku przed wywołaniem \texttt{CyclicBarrier.await} poprzedzają działania innych wątków po powrocie z tej metody~\cite{oracle-juc-25}.
 
-\section{Dotychczasowe porównania języka Rust z innymi językami}
+W Ruście wartość można przekazać do innego wątku tylko wtedy, gdy jej typ implementuje cechę (ang. \textit{trait}) \texttt{Send}, a współdzielić przez referencję, gdy implementuje cechę \texttt{Sync}~\cite{klabnik-rustbook}.
+Według autorów dokumentacji system typów i mechanizm kontrolujący pożyczenia (ang. \textit{borrow checker}) wykluczają w ten sposób wyścigi danych w kodzie korzystającym z kanałów oraz typów \texttt{Mutex<T>} i \texttt{Arc<T>} z biblioteki standardowej.
+Mechanizmy te nie chronią jednak przed zakleszczeniami (ang. \textit{deadlock}), które Qin i in.~\cite{qin2020} znaleźli w dużych projektach open source.
+Wszystkie 59 zbadanych przez nich błędów blokujących wątki wystąpiło w kodzie bez bloków \texttt{unsafe}.
+Najczęstszą przyczyną (30 błędów) było ponowne zajęcie blokady przez wątek, który już ją trzymał.
 
-% TODO
+Costanzo i in.~\cite{costanzo2021} porównali Rust z C na problemie N ciał.
+Wersję w C zrównoleglili dyrektywami OpenMP, z kolei wersję w Ruście biblioteką Rayon, z użyciem zewnętrznych bibliotek i niestabilnych funkcji kompilatora.
+Programy uruchamiane były na serwerze z 56 rdzeniami (i 56 rdzeniami wirtualnymi).
+Każdy program odpalany był w 3 wersjach: z 56, 112 wątkami oraz z liczbą wątków dobieraną automatycznie (przez bibliotekę OpenMP lub odpowiednio Rayon).
+W podwójnej precyzji obie wersje miały praktycznie tę samą wydajność.
+W pojedynczej wersja w C była szybsza najwyżej 1,18 raza, według autorów dlatego, że kompilator Rusta gorzej optymalizuje operacje matematyczne na tym typie danych.
+
+Javę i Rusta w jednym badaniu obliczeń równoległych zestawili Diehl i in.~\cite{diehl2024}.
+Napisali oni równoległy program, rozwiązujący jednowymiarowe równania przewodnictwa ciepła w dziesięciu językach, w tym w Javie i Ruście, i mierzyli czas do 40 rdzeni.
+Wersja w Ruście, napisana bez bloków \texttt{unsafe}, znalazła się wśród najszybszych (razem z C++), Java znalazła się w grupie języków o średniej wydajności.
+Część przewagi Rusta może jednak wynikać z innej synchronizacji wątków niż w Javie.
+Implementacja Rusta korzystała z kanałów, java z kolei uzywała kolejki blokującej.
+
+\section{Porównania Javy i Rusta}
+\label{sec:porownania-java-rust}
+
+Prac, które bezpośrednio porównują Javę i Rusta, jest niewiele, a ich wyniki mocno zależą od tego, czy pomiar obejmuje start JVM i kompilację JIT (podrozdział~\ref{sec:pomiar-jit}).
+
+W rankingu Pereiry i in.~\cite{pereira2021} Rust uzyskał (w porównaniu z najlepszym językiem) 1,04 dla czasu wykonania, 1,03 dla energii i 1,54 dla pamięci szczytowej, Java w tym porównaniu miała odpoiednio 1,89, 1,98 i 6,01.
+Bedanie mierzyło łączny czas programu, więc wynik Javy zawiera też start JVM i rozgrzewanie JIT-a.
+Niestety, programy CLBG nie są równoważne~\cite{vankempen2025}, dlatego różnicy nie można w 100\% przypisać samym językom.
+Georgiou i in.~\cite{georgiou2018} zmierzyli iloczyn energii i czasu (ang. \textit{energy-delay product}, EDP) dla 25 zadań z Rosetta Code w 14 językach (bez pamięci) i otrzymali inne wyniki.
+Rust był w czołówce tylko na Raspberry Pi, na klasycznym laptopie i serwerze spadł w rankingu.
+Java miała najgorszy EDP wśród języków kompilowanych do kodu pośredniego.
+Kod z Rosetta Code autorzy zmieniali tylko w niewielkim stopniu, a zadania, których brakowało w niektórych językach, w miarę możliwości napisali sami.
+
+Zheng i Luo~\cite{zheng2026} napisali w obu językach te same metody numeryczne dla sześciu modeli z biologii matematycznej.
+Rust był szybszy we wszystkich programach, od ok\. 1,4 do ok\. 12 razy, i zajmował ok\. 2,5 MB pamięci szczytowej, Java natomiast od 43,4 do nawet 787,1 MB.
+Czas mierzono wewnątrz procesu, po jednym przebiegu rozgrzewającym, według samych autorów taka metoda może nie wystarczyć do uruchomienia wszystkich poziomów optymalizacji JIT-a.
+Model równoległy uruchamiali na 1--16 wątkach, przy czym były to różne implementacji zarządzania pulą wątków (Rust używał Rayon, a Java ForkJoinPool).
+Autorzy przypisują ponadto Pereirze i in.~\cite{pereira2021} wyniki, według których programy natywne zużywają ok\. 5\% energii programów uruchamianych na maszynach wirtualnych.
+Ze średnich podanych przez Pereirę i in\. ok\. 5\% wychodzi jednak dla języków kompilowanych (120 J) względem interpretowanych (2365 J), a względem języków na maszynach wirtualnych (576 J) czyli ok\. 21\%.
+
+Emmerich i in.~\cite{emmerich2019} napisali od zera sterowniki karty sieciowej 10 Gbit/s, czyli bardzo specyficzny, niskopoziomowy kod, w dziewięciu językach wysokiego poziomu, w tym w Javie i Ruście, i porównali je ze swoim wcześniejszym sterownikiem w C.
+Na jednym rdzeniu taktowanym 1,6 GHz, tak aby wąskim gardłem był procesor, sterownik w Ruście osiągnął 98\% przepustowości wersji w C, a w Javie (OpenJDK 12) tylko 38\%, podczas gdy w CLBG te same języki osiągały 117\% i 52\%.
+Według autorów w idiomatycznej Javie praktycznie nie da się pisać kodu bez alokacji obiektów, a do pamięci karty sterownik sięgał przez klasę \texttt{Unsafe}, bo dostęp przez JNI był o kilka rzędów wielkości wolniejszy.
+Opóźnienia tych sterowników omówiono w podrozdziale~\ref{sec:gc-a-ownership}.
+
+Porównania gotowych systemów są mniej kontrolowane.
+Antelmi i in.~\cite{antelmi2024} zestawili swoją bibliotekę krABMaga w Ruście z innymi narzędziami do symulacji agentowych, w tym z biblioteką MASON w Javie.
+Porównywali oficjalne implementacje modeli z każdego narzędzia, oparte na różnych strukturach danych.
+Na czterech modelach krABMaga miała krótszy czas symulacji niż MASON niezależnie od liczby agentów (czas mierzono bez inicjalizacji silnika symulacji).
+Šarić i in.~\cite{saric2026} porównali mikroserwis w Ruście z wariantami w Javie, na JVM i GrallVM Native Image.
+Serwis był typu \"hello world\" - zwracał statyczną odpowiedź, bez wykonywania obliczeń i operacji wejścia-wyjścia.
+W stanie bezczynności wersja w Ruście zajmowała ok\. 2,95 MiB pamięci (zbiór roboczy kontenera), o rząd wielkości mniej niż wszystkie warianty na JVM i w GraalVM Native Image.
 
 \section{Podsumowanie przeglądu literatury}
+\label{sec:podsumowanie-literatury}
 
-% TODO: obszary, w których podjęcie badań jest uzasadnione (luka badawcza).
+Prace o GC porównują kolektory w obrębie JVM~\cite{cai2022,zhao2022} albo z ręcznym zwalnianiem pamięci na programach Javy~\cite{hertz2005}, z kolei prace o wydajności Rusta odnoszą go głównie do C~\cite{zhang2022,costanzo2021}.
+Javę z C++ porównywali Lion i in.~\cite{lion2022}.
+Javę i Rusta bezpośrednio zestawiają rankingi Pereiry i in.~\cite{pereira2021} i Georgiou i in.~\cite{georgiou2018}, badanie Diehla i in.~\cite{diehl2024} oraz praca Zhenga i Luo~\cite{zheng2026}, a poza programami testowymi także badania sterowników sieciowych~\cite{emmerich2019}, narzędzi do symulacji agentowych~\cite{antelmi2024} i mikroserwisów~\cite{saric2026}.
+
+Zajętość pamięci programów w obu językach podają tylko Pereira i in., Zheng i Luo oraz Šarić i in.
+We wszystkich trzech pracach programy w Ruście zajmowały mniej pamięci niż w Javie~\cite{pereira2021,zheng2026,saric2026}.
+Najmniejszą różnicę, ok\. 4 razy w pamięci szczytowej, dał ranking Pereiry i in\., największą, od kilkunastu do ponad 300 razy, programy Zhenga i Luo.
+Różnica w czasie wykonania jest mniej jednoznaczna, Rust był ok\. 1,8 raza szybszy w rankingu Pereiry i in\., a od ok\. 1,4 do ok\. 12 razy u Zhenga i Luo.
+
+Rankingi powstały na starszych wersjach kompilatorów i maszyny wirtualnej, z programów z gotowych zbiorów rozwiązań (CLBG i Rosetta Code), Diehl i in\. oraz Antelmi i in\. porównywali różne implementacje, natomiast Zheng i Luo badali wyłącznie programy obliczeniowe, mierząc czas bez startu maszyny wirtualnej.
+Emmerich i in.~\cite{emmerich2019} zestawili opóźnienia sterownika sieciowego w Javie i Ruście, niestety, z Rustem porównali tylko wariant z GC Shenandoah w OpenJDK 12.
+Żadna z prac zestawiających oba języki nie podaje pauz GC odczytanych z logów maszyny wirtualnej.
+
+Na tej podstawie wyróżniono trzy obszary, w których podjęcie badań jest uzasadnione:
+\begin{enumerate}
+  \item czas wykonania całego procesu, razem ze startem maszyny wirtualnej, i zajętość pamięci, mierzone w aktualnych wersjach JDK i Rusta na programach obliczeniowych i obciążających operacje wejścia-wyjścia, które w obu językach napisano według jednej specyfikacji (podrozdziały~\ref{sec:metody-porownywania},~\ref{sec:pomiar-jit} i~\ref{sec:porownania-java-rust});
+  \item wpływ zarządzania pamięcią na rozkład opóźnień: ten sam algorytm w Ruście i w Javie z domyślnym kolektorem współczesnego JDK, pauzy GC odczytane z logów maszyny wirtualnej (podrozdział~\ref{sec:gc-a-ownership});
+  \item skalowalność obliczeń równoległych, gdy obie wersje mają ten sam algorytm, podział pracy i mechanizm synchronizacji, oceniana po czasie całkowitym i po rozkładzie czasu pojedynczego kroku (podrozdział~\ref{sec:wspolbieznosc}).
+\end{enumerate}
+Każdemu z tych obszarów odpowiada co najmniej jeden scenariusz badawczy opisany w rozdziale~\ref{chap:metoda}.
