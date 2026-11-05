@@ -7,7 +7,7 @@ Treść piszesz w plikach rozdziałów, resztą zajmuje się klasa.
 ## Budowanie
 
 ```bash
-make          # build/main.pdf  (latexmk → pdflatex + biber)
+make          # build/main.pdf  (latexmk → lualatex + biber)
 make watch    # przebudowa po każdym zapisie pliku
 make clean    # usuwa build/
 ```
@@ -44,7 +44,8 @@ co według Wytycznych powinno się w nim znaleźć.
   W tekście odwołanie przed obiektem: „Na rys.~\ref{…} przedstawiono…”.
 - **Wzory** numerowane (2.1); **kod** `lstlisting` (Java i Rust gotowe) → „Listing 2.1.”.
 - **Miana** bez nawiasów kwadratowych: „czas, ms”, nie „czas [ms]” (Wytyczne 3.1).
-- **Polska typografia:** `w~tekście` (tylda wiąże jednoliterowe słowa), `\num{12.5}` → 12,5.
+- **Polska typografia:** jednoliterowe słowa (a, i, o, u, w, z) wiąże z następnym automatycznie pakiet `luavlna`,
+  więc tyldy po nich są zbędne; tylda zostaje przed `\cite`/`\ref` („zmierzyli~\cite{…}”). `\num{12.5}` → 12,5.
 - **Druk jednostronny:** `\documentclass[oneside]{pollubthesis}` — bez marginesów lustrzanych i pustej strony po tytułowej.
 
 ## Co ustawia klasa
