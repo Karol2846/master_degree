@@ -1,7 +1,4 @@
 \ProvidesFile{polish-apa.lbx}[2026/11/05 polska lokalizacja biblatex-apa (Zasady dyplomowania WEiI)]
-%% biblatex-apa nie ma polskiej lokalizacji — ten plik ją uzupełnia.
-%% Nazwy ciągów jak w english-apa.lbx; tłumaczenia wg Zasad dyplomowania WEiI 2025, Załącznik 7
-%% (W:, red., wyd., s., artykuł, b.d., „Pobrane 24 marca 2020 z: https://…”, [referat], przew.).
 \InheritBibliographyExtras{polish}
 
 \NewBibliographyString{publication}
@@ -159,8 +156,6 @@
   publication      = {{publikacja}{publikacja}}
 }
 
-% Daty po polsku: „24 marca 2020”, „18–20 września 2019” (dzień, miesiąc w dopełniaczu, rok),
-% a w dacie z adresu URL bez przecinka przed „z:” — „Pobrane 24 marca 2020 z: https://…”.
 \DeclareBibliographyExtras{%
   \def\urldatecomma{\addspace}%
   \protected\def\pollubapa@data#1#2#3#4#5{%
@@ -170,29 +165,26 @@
       {\clearfield{labelmonth}%
        \clearfield{labelday}}
       {}%
-    \iffieldundef{#4}% DAY
+    \iffieldundef{#4}%
       {}%
       {\stripzeros{\thefield{#4}}%
        \iffieldundef{#3}{}{\nobreakspace}}%
-    \iffieldundef{#3}% MONTH
+    \iffieldundef{#3}%
       {}%
       {\iffieldundef{#4}%
          {\mkbibmonth{\thefield{#3}}}%
          {\lbx@pl@mkbibmonth{\thefield{#3}}}%
        \iffieldundef{#1}{}{\space}}%
-    \iffieldundef{#2}% YEARDIVISION
+    \iffieldundef{#2}%
       {}%
       {\iffieldbibstring{#2}{\bibcplstring{\thefield{#2}}}{\thefield{#2}}%
        \iffieldundef{#1}{}{\space}}%
-    \iffieldundef{#1}% YEAR
+    \iffieldundef{#1}%
       {}%
       {\iffieldbibstring{#1}{\bibncpstring{\thefield{#1}}}{\thefield{#1}}#5}}%
   \protected\def\mkbibdateapalong#1#2#3#4{\pollubapa@data{#1}{#2}{#3}{#4}{}}%
   \protected\def\mkbibdateapalongextra#1#2#3#4{\pollubapa@data{#1}{#2}{#3}{#4}{\printfield{extradate}}}%
   \protected\def\mkbibdateapalongmdy#1#2#3#4{\pollubapa@data{#1}{#2}{#3}{#4}{}}%
-  % Zakresy dat po polsku: „18–20 września 2019”, „30 września – 2 października 2019”,
-  % „2019–2020”. Zastępują \mkdaterangeapalong(extra) z apa.bbx, które składają po angielsku.
-  % #1 — prefiks daty (label, url, event…), #2 — dopisek po roku (extradate dla daty etykiety).
   \protected\def\pollubapa@zakres#1#2{%
     \begingroup
       \blx@metadateinfo{#1}%
@@ -201,7 +193,7 @@
            \datecircaprint
            \iffieldundef{#1endyear}
              {\pollubapa@data{#1year}{#1yeardivision}{#1month}{#1day}{#2}}
-             {\iffieldequalstr{#1endyear}{}% zakres otwarty
+             {\iffieldequalstr{#1endyear}{}%
                 {\pollubapa@data{#1year}{#1yeardivision}{#1month}{#1day}{}%
                  \bibdatedash\bibstring{present}}
                 {\iffieldsequal{#1year}{#1endyear}
