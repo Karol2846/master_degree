@@ -13,19 +13,19 @@ Java korzystała w tym celu z zegara monotonicznego \texttt{System.nanoTime}, a 
 
 Czas wykonania mierzono narzędziem hyperfine jako czas rzeczywisty (ang. \textit{wall-clock time}) całego procesu, od uruchomienia do zakończenia.
 W przypadku Javy obejmuje on również start JVM, ładowanie klas, rozgrzewanie, kompilację JIT i pauzy GC.
-Pomiar obejmuje cały proces, ponieważ porównywane są programy uruchamiane jednorazowo, a nie wydajność JVM w stanie ustalonym (podrozdział~\ref{sec:pomiar-jit}).
+Czasu wykonania nie ograniczono do stanu ustalonego, ponieważ według Barretta i~in.~\cite{barrett2017} stan ten w wielu przypadkach nie następuje, co opisano w podrozdziale~\ref{sec:pomiar-jit}.
+Wydajność po rozgrzaniu JVM oceniano osobno, na podstawie czasów kroków w scenariuszu współbieżnym.
 Dla każdej konfiguracji wyznaczono średnią i odchylenie standardowe, a w scenariuszu współbieżnym także medianę.
 Liczbę przebiegów opisano w podrozdziale~\ref{sec:procedura}.
 
 Zajętość pamięci mierzono jako zbiór roboczy procesu (ang. \textit{resident set size}, RSS), czyli pamięć fizyczną, którą system operacyjny przydzielił procesowi.
 Skrypt w Pythonie z biblioteką psutil odczytywał RSS procesu i jego procesów potomnych co 10~ms.
-Domyślna rozdzielczość zegara w systemie Windows wynosi około 15,6~ms, stąd na czas pomiaru skrypt zmieniał ją na 1~ms.
 Pamięć mierzono w osobnych przebiegach, aby próbkowanie nie wydłużało czasu mierzonego przez hyperfine.
 Wynikiem jest szczytowy RSS, czyli największa z zebranych próbek, oraz przebieg RSS w czasie.
-Wzrost zajętości pamięci krótszy niż 10~ms mógł nie zostać zarejestrowany.
 W przypadku Javy RSS obejmuje całą pamięć zajętą przez JVM na stertę, a nie tylko obiekty, które są w danej chwili używane.
 Jednakże dla systemu operacyjnego i innych procesów właśnie ta pamięć jest niedostępna.
 
+% TODO dotąd
 Pauzy GC odczytywano z logów maszyny wirtualnej, uruchamianej z opcją \texttt{-Xlog:gc*}.
 Dla każdej pauzy \textit{stop-the-world} log zawiera jej typ, przyczynę, zajętość sterty przed i po odśmiecaniu oraz czas trwania.
 Zapis logu wydłuża działanie programu, dlatego logi zbierano w osobnych przebiegach.
