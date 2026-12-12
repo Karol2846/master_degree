@@ -4,5 +4,89 @@
 \section{Środowisko badawcze i dane testowe}
 
 \section{Metody oceny i metryki}
+\label{sec:metryki}
+
+Metryki dobrano do trzech obszarów badań wyróżnionych w podrozdziale~\ref{sec:podsumowanie-literatury}.
+Czas wykonania i zajętość pamięci mierzono z zewnątrz procesu, w jednakowy sposób dla obu języków.
+Z kolei czas pojedynczego kroku symulacji oraz opóźnienie przetworzenia pojedynczego zdarzenia mierzyły same programy, ponieważ z zewnątrz procesu nie można wyznaczyć granic tych operacji.
+W Javie wykorzystano do tego zegar monotoniczny \texttt{System.nanoTime}, natomiast w Ruście typ \texttt{std::time::Instant}.
+
+\subsection{Czas wykonania}
+\label{subsec:czas-wykonania}
+
+Czas wykonania mierzono jako czas rzeczywisty (ang. \textit{wall-clock time}) całego procesu, od jego uruchomienia do zakończenia.
+Pomiar wykonywało narzędzie hyperfine, uruchamiające badany program jako osobny proces.
+W przypadku Javy zmierzony czas obejmuje start JVM, ładowanie klas, rozgrzewanie i kompilację JIT oraz pauzy GC.
+Taki wybór wynika z pierwszego obszaru badań, mianowicie interesujący jest czas oczekiwania na wynik programu uruchamianego jednorazowo, a nie wydajność w stanie ustalonym.
+Dla każdej konfiguracji wyznaczono średnią i odchylenie standardowe z serii przebiegów, a w scenariuszu współbieżnym również medianę.
+Liczbę przebiegów oraz przebiegi rozgrzewające opisano w podrozdziale~\ref{sec:procedura}.
+
+\subsection{Zajętość pamięci}
+\label{subsec:zajetosc-pamieci}
+
+Miarą zajętości pamięci był zbiór roboczy procesu (ang. \textit{resident set size}, RSS), czyli pamięć fizyczna przydzielona procesowi przez system operacyjny.
+RSS procesu wraz z jego procesami potomnymi odczytywał co 10~ms skrypt w Pythonie, korzystający z biblioteki psutil.
+Domyślna rozdzielczość zegara systemowego w Windows wynosi około 15,6~ms, stąd na czas pomiaru skrypt ustawiał ją na 1~ms.
+Pomiary pamięci wykonywano w osobnych przebiegach, aby próbkowanie nie wpływało na czas wykonania mierzony przez hyperfine.
+Główną metryką jest szczytowy RSS, czyli największa wartość spośród zebranych próbek.
+Dodatkowo zapisywano przebieg RSS w czasie, który pokazuje, kiedy program zajmuje i zwalnia pamięć.
+
+Metryka ta ma dwa ograniczenia.
+Po pierwsze, wzrost zajętości pamięci trwający krócej niż 10~ms może nie zostać zarejestrowany.
+Po drugie, w przypadku Javy RSS obejmuje całą pamięć, którą JVM zajęła na stertę, a nie tylko obiekty osiągalne w danej chwili.
+Jednakże z punktu widzenia systemu operacyjnego i pozostałych procesów właśnie ta pamięć jest niedostępna.
+
+\subsection{Pauzy odśmiecacza pamięci}
+\label{subsec:pauzy-gc}
+
+Pauzy GC odczytywano z logów maszyny wirtualnej.
+JVM uruchamiano z opcją \texttt{-Xlog:gc*}, która dla każdej pauzy \textit{stop-the-world} zapisuje jej typ, przyczynę, zajętość sterty przed i po odśmiecaniu oraz czas trwania.
+Logi zbierano w osobnych przebiegach, ponieważ zapis do pliku wydłuża działanie programu.
+Następnie skrypt w Pythonie wyodrębniał z logów wszystkie pauzy i wyznaczał ich liczbę, łączny czas, medianę, 95.~i 99.~percentyl oraz czas najdłuższej pauzy.
+W Ruście nie występuje osobna faza odśmiecania, stąd metryka ta dotyczy wyłącznie Javy.
+Jej celem jest wyjaśnienie kształtu rozkładu opóźnień, w szczególności jego ogona.
+W scenariuszu współbieżnym program zapisywał czasy kroków w tym samym przebiegu, w którym powstawał log, dzięki temu pauzy można umieścić na osi czasu kolejnych kroków symulacji.
+
+\subsection{Opóźnienie przetwarzania zdarzeń}
+\label{subsec:opoznienie}
+
+W scenariuszu przetwarzania strumieniowego opóźnieniem nazwano czas od rozpoczęcia odczytu zdarzenia do podjęcia decyzji, czy jest ono anomalią.
+Zapisanie czasu każdego zdarzenia osobno wymagałoby więcej pamięci niż samo przetwarzanie, stąd czasy trafiały do histogramu.
+Histogram składa się z 64~przedziałów, których granice rosną dwukrotnie, począwszy od 100~ns.
+Obie implementacje korzystają z identycznego histogramu.
+Na jego podstawie wyznaczono medianę oraz 95., 99. i 99,9~percentyl opóźnienia, a także opóźnienie maksymalne, które zapisywano dokładnie.
+Percentyl odpowiada górnej granicy przedziału, w którym się znalazł, zatem dla czasów dłuższych niż 100~ns jego wartość jest zawyżona co najwyżej dwukrotnie.
+Taka rozdzielczość wystarcza do porównania rzędów wielkości opóźnień w ogonie rozkładu, w którym spodziewane są skutki pauz GC.
+Dodatkowo wyznaczono przepustowość, czyli liczbę przetworzonych zdarzeń na sekundę, liczoną od otwarcia pliku wejściowego do przetworzenia ostatniego zdarzenia.
+
+\subsection{Skalowalność obliczeń równoległych}
+\label{subsec:skalowalnosc}
+
+Skalowalność oceniano w scenariuszu symulacji dynamiki molekularnej, uruchamianej na $P$ wątkach.
+Przyspieszenie (ang. \textit{speedup}) wyznaczono jako
+\begin{equation}
+  S(P) = \frac{T(1)}{T(P)},
+  \label{eq:przyspieszenie}
+\end{equation}
+gdzie $T(P)$ oznacza medianę czasu wykonania całego procesu na $P$ wątkach.
+Przyspieszenie każdego języka liczono względem jego własnego czasu na jednym wątku, zatem $S(P)$ opisuje skalowalność implementacji, a nie jej szybkość względem drugiego języka.
+Wykorzystanie wątków opisuje efektywność zrównoleglenia
+\begin{equation}
+  E(P) = \frac{S(P)}{P}.
+  \label{eq:efektywnosc}
+\end{equation}
+
+Każdy krok symulacji składa się z czterech faz rozdzielonych barierami: aktualizacji położeń, przebudowy list komórek, obliczenia sił i aktualizacji prędkości.
+Wątek o numerze 0 zapisywał czas każdego kroku oraz każdej z faz, mierzony po wyjściu z bariery.
+Pierwsze 10\% kroków odrzucano, ponieważ obejmują one rozgrzewanie JIT oraz topnienie początkowej sieci krystalicznej.
+Dla pozostałych kroków wyznaczono medianę, 95.~i 99.~percentyl oraz czas najdłuższego kroku.
+Przebudowa list komórek jest wykonywana sekwencyjnie przez jeden wątek.
+Jej udział $s$ w czasie kroku na jednym wątku pozwala oszacować z prawa Amdahla~\cite{amdahl1967} górną granicę przyspieszenia
+\begin{equation}
+  S_{\max}(P) = \frac{1}{s + \frac{1-s}{P}}.
+  \label{eq:amdahl}
+\end{equation}
+Porównanie zmierzonego przyspieszenia z tą granicą wskazuje, jaka część utraty efektywności wynika z fazy sekwencyjnej, a jaka z synchronizacji wątków i współdzielenia zasobów procesora.
 
 \section{Procedura eksperymentu}
+\label{sec:procedura}
