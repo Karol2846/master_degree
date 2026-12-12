@@ -2,7 +2,195 @@
 \label{chap:metoda}
 
 \section{Środowisko badawcze i dane testowe}
+\label{sec:srodowisko}
+
+Wszystkie pomiary przeprowadzono na jednym komputerze, na którym w tym czasie nie działały inne programy użytkownika.
+Podzespoły, wersje oprogramowania i ustawienia kompilacji zestawiono w tabeli~\ref{tab:srodowisko}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Środowisko badawcze}
+  \label{tab:srodowisko}
+  \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.2cm}|>{\raggedright\arraybackslash}X|}
+    \hline
+    \textbf{Element} & \textbf{Wartość} \\ \hline
+    Procesor & AMD Ryzen 5 7600X, 6 rdzeni, 12 wątków, 32~MB pamięci podręcznej L3 \\ \hline
+    Pamięć RAM & 2~×~16~GB DDR5, 4800~MT/s \\ \hline
+    Płyta główna & ASUS TUF GAMING B650-PLUS WIFI \\ \hline
+    Dysk & Lexar NM790 1~TB, NVMe \\ \hline
+    System operacyjny & Windows 11 Pro, kompilacja 26200 \\ \hline
+    JDK & OpenJDK 25.0.2 (25.0.2+10-69) \\ \hline
+    Opcje JVM & \texttt{-Xms512m -Xmx8g} \\ \hline
+    Kompilator Rusta & \texttt{rustc} 1.95.0 (scenariusze 1, 2 i 4), \texttt{rustc} 1.96.0 (scenariusz 3), edycja 2024 \\ \hline
+    Profil kompilacji Rusta & \texttt{release}, \texttt{opt-level=3} \\ \hline
+    Pomiar czasu & hyperfine 1.20.0 \\ \hline
+  \end{tabularx}
+\end{table}
+
+Programy w obu językach korzystają wyłącznie z bibliotek standardowych.
+Kod w Javie kompilowano poleceniem \texttt{javac} i pakowano poleceniem \texttt{jar}, bez dodatkowych opcji.
+Poza rozmiarem sterty ustawienia JVM były domyślne, więc pamięcią zarządzał kolektor G1 (podrozdział~\ref{sec:gc-a-ownership}).
+Programy w Ruście budowano poleceniem \texttt{cargo build -{}-release} z domyślnymi wartościami parametrów \texttt{lto}, \texttt{codegen-units} i \texttt{target-cpu}.
+
+Dla każdego z czterech scenariuszy badawczych przygotowano po jednym programie w Javie i w Ruście.
+Oba programy powstały według tych samych wytycznych i realizują ten sam algorytm, ale kod jest idiomatyczny dla danego języka, nie jest optymalizowany pod konkretny scenariusz.
+Implementacje opisano w rozdziale~\ref{chap:obiekt}.
+
+Scenariusze 1 i 2 służą do porównania czasu wykonania całego procesu i zajętości pamięci, czyli pierwszego z obszarów wymienionych w podrozdziale~\ref{sec:podsumowanie-literatury}.
+W scenariuszu 1 program wyznacza obraz zbioru Mandelbrota o rozmiarze 4096~×~4096 pikseli, wykonując dla każdego piksela najwyżej 1000 iteracji na liczbach podwójnej precyzji.
+Są to obliczenia zmiennoprzecinkowe, które nie wymagają danych wejściowych.
+Operacje wejścia-wyjścia obciąża scenariusz 2, w którym z pliku CSV z transakcjami trzeba wybrać około 1\% transakcji o najwyższych kwotach i zapisać je do nowego pliku.
+
+Scenariusz 3 służy do oceny skalowalności obliczeń równoległych, czyli trzeciego obszaru.
+Jest to symulacja dynamiki molekularnej: cząstki poruszają się w trójwymiarowym pudełku i oddziałują na siebie zgodnie z potencjałem Lennarda-Jonesa.
+Gęstość 0,8442 i promień odcięcia 2,5 (w jednostkach zredukowanych) są takie jak w teście wydajności cieczy Lennarda-Jonesa opisanym przez autorów programu LAMMPS~\cite{thompson2022}.
+Zbadano dwa rozmiary problemu:
+\begin{itemize}
+  \item E1: 108~000 cząstek i 200 kroków,
+  \item E2: 4000 cząstek i 2000 kroków.
+\end{itemize}
+Oba uruchomiono dla liczby wątków roboczych $P \in \{1, 2, 3, 4, 6, 8, 12\}$, przy czym 12 to liczba wątków sprzętowych procesora.
+W pozostałych scenariuszach kod programu jest jednowątkowy.
+
+W scenariuszu 4 program przetwarza strumień $10^9$ odczytów z 1000 czujników internetu rzeczy (ang. \textit{Internet of Things}, IoT) i wykrywa w nim anomalie.
+Dla każdego czujnika przechowuje okno 128 ostatnich wartości, do którego najpierw trafia nowy odczyt.
+Jeżeli w oknie są co najmniej 32 wartości, a odczyt różni się od średniej okna o więcej niż 3 odchylenia standardowe, zostaje uznany za anomalię.
+Mierzone jest opóźnienie obsługi pojedynczego odczytu, które razem z pauzami GC pokazuje wpływ zarządzania pamięcią na rozkład opóźnień.
+
+Dane wejściowe scenariuszy 2--4 tworzą skrypty w Pythonie (tabela~\ref{tab:dane}).
+Generator liczb pseudolosowych ma w każdym z nich stałe ziarno równe 42.
+W każdym z tych scenariuszy programy w Javie i Ruście czytają te same pliki.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Generowane dane wejściowe}
+  \label{tab:dane}
+  \begin{tabularx}{\textwidth}{|l|l|>{\raggedright\arraybackslash}X|l|}
+    \hline
+    \textbf{Scenariusz} & \textbf{Skrypt} & \textbf{Zawartość pliku} & \textbf{Rozmiar} \\ \hline
+    2 & \texttt{gen\_scenario2.py} & 50~mln wierszy CSV i nagłówek & około 4,7~GB \\ \hline
+    3 (E1) & \texttt{gen\_scenario3.py} & 108~000 cząstek & 5,2~MB \\ \hline
+    3 (E2) & \texttt{gen\_scenario3.py} & 4000 cząstek & 0,2~MB \\ \hline
+    4 & \texttt{gen\_scenario4.py} & $10^9$ odczytów po 20~bajtów & 20~GB \\ \hline
+  \end{tabularx}
+\end{table}
+
+Kwoty transakcji w scenariuszu 2 mają rozkład jednostajny od 1,00 do 99~999,99.
+W scenariuszu 3 cząstki są początkowo ustawione w węzłach sieci regularnej ściennie centrowanej (ang. \textit{face-centered cubic}, FCC), a ich prędkości są losowane z rozkładu Maxwella-Boltzmanna.
+Każdy czujnik w scenariuszu 4 ma własny poziom bazowy.
+Zwykły odczyt to poziom bazowy z szumem o rozkładzie normalnym i odchyleniu standardowym równym 1.
+Z prawdopodobieństwem 2\% zamiast szumu skrypt dodaje lub odejmuje wartość od 5 do 10, takie odczyty są anomaliami w danych.
 
 \section{Metody oceny i metryki}
+\label{sec:metryki}
+
+We wszystkich scenariuszach zmierzono czas wykonania i zajętość pamięci.
+Dla programów w Javie zapisano ponadto log GC.
+Pozostałe miary dotyczą tylko scenariuszy 3 i 4.
+Zakres wszystkich miar zestawiono w tabeli~\ref{tab:miary}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Miary zebrane w poszczególnych scenariuszach}
+  \label{tab:miary}
+  \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+    \hline
+    \textbf{Miara} & \textbf{Zakres} & \textbf{Statystyki} \\ \hline
+    Czas wykonania & scenariusze 1--4 & średnia i odchylenie standardowe \\ \hline
+    Szczytowy RSS & scenariusze 1, 2 i 4 oraz scenariusz 3 (tylko E1, P = 6 i P = 12) & średnia \\ \hline
+    Pauzy GC (Java) & jak dla RSS & liczba, suma, średnia, mediana, p95, p99, minimum, maksimum \\ \hline
+    Przyspieszenie, efektywność & scenariusz 3 & iloraz median \\ \hline
+    Czas faz kroku & scenariusz 3 & mediana \\ \hline
+    Czas całego kroku & scenariusz 3, E1 dla P = 6 i P = 12 & p50, p95, p99, maksimum \\ \hline
+    Opóźnienie odczytu & scenariusz 4 & p50, p95, p99, p99,9, maksimum, liczba odczytów od 409,6~$\mu$s \\ \hline
+  \end{tabularx}
+\end{table}
+
+Czas wykonania to czas rzeczywisty całego procesu, od uruchomienia do zakończenia, mierzony programem hyperfine.
+W Javie obejmuje więc start JVM i rozgrzewanie, o których była mowa w podrozdziale~\ref{sec:pomiar-jit}.
+
+W trakcie działania programu, z zadanym odstępem 10~ms, odczytywano jego RSS (ang. \textit{resident set size}), czyli ilość pamięci fizycznej przydzielonej procesowi.
+W przypadku Javy jest to nie tylko sterta, ale również pamięć samej maszyny wirtualnej.
+Z każdego przebiegu do dalszych obliczeń trafia największy odczyt, czyli szczytowy RSS.
+
+Pauzy GC pochodzą z logu, który JVM zapisuje po dodaniu opcji \texttt{-Xlog:gc*}.
+Dla każdej pauzy odczytano z niego czas trwania, moment wystąpienia oraz zajętość sterty przed odśmiecaniem i po nim.
+Uwzględniono pauzy oznaczone w logu jako \texttt{Pause Young}, inne rodzaje pauz nie wystąpiły.
+
+Krótkie pauzy nie gwarantują małych opóźnień (podrozdział~\ref{sec:gc-a-ownership}), dlatego w scenariuszu 4 opóźnienie zmierzono bezpośrednio.
+Jest to czas od chwili tuż przed pobraniem odczytu ze strumienia do rozstrzygnięcia, czy odczyt jest anomalią.
+Przy $10^9$ odczytów program nie zapisuje każdego czasu osobno, tylko zlicza je w histogramie, którego pierwszy przedział kończy się na 200~ns, a każdy następny ma dwa razy większą górną granicę.
+Percentyl jest podawany jako górna granica przedziału, do którego trafił.
+Jeżeli zatem p99 w scenariuszu 4 wynosi 200~ns, to co najmniej 99\% odczytów obsłużono w czasie poniżej 200~ns.
+Dokładne jest natomiast maksimum, zapamiętywane poza histogramem.
+Osobno podano liczbę odczytów obsługiwanych co najmniej 409,6~$\mu$s (granica jednego z przedziałów histogramu).
+Cały histogram pokazano w rozdziale~\ref{chap:wyniki} (TU BĘDZIE ODWOŁANIE: rysunek, histogram opóźnień).
+
+Skalowalność w scenariuszu 3 oceniono za pomocą przyspieszenia $S(P)$ i efektywności zrównoleglenia $E(P)$:
+\begin{equation}
+  \label{eq:przyspieszenie}
+  S(P) = \frac{T(1)}{T(P)},
+\end{equation}
+\begin{equation}
+  \label{eq:efektywnosc}
+  E(P) = \frac{S(P)}{P},
+\end{equation}
+gdzie $T(P)$ to mediana czasu wykonania całego procesu dla $P$ wątków roboczych.
+Punktem odniesienia dla każdego języka jest jego własny czas $T(1)$.
+Przy idealnym skalowaniu $S(P) = P$ i $E(P) = 1$.
+Wykresy obu wielkości znajdują się w rozdziale~\ref{chap:wyniki} (TU BĘDZIE ODWOŁANIE: rysunki, przyspieszenie i efektywność).
+
+Program w scenariuszu 3 mierzy także czas każdego kroku symulacji i jego czterech faz: aktualizacji położeń, przebudowy listy komórek, obliczenia sił i aktualizacji prędkości.
+Lista komórek dzieli pudełko na sześcienne komórki i pozwala szukać sąsiadów cząstki tylko w jej najbliższym otoczeniu.
+Listę przebudowuje jeden wątek, w pozostałych fazach praca jest wykonywana równolegle wszystkie.
+Każda faza równoległa kończy się na barierze synchronizacyjnej, na której wątki czekają na najwolniejszy z nich, i to oczekiwanie wlicza się do czasu fazy.
+Z każdego przebiegu odrzucono pierwsze 10\% kroków, ponieważ trwa wtedy rozgrzewanie JVM, a początkowa sieć cząstek dopiero się rozpada.
+
+Zmierzone przyspieszenie zestawiono z ograniczeniem wynikającym z prawa Amdahla~\cite{amdahl1967}:
+\begin{equation}
+  \label{eq:amdahl}
+  S_A(P) = \frac{1}{s + \dfrac{1 - s}{P}},
+\end{equation}
+gdzie $s$ oznacza część sekwencyjną, której nie można przyspieszyć przez dodanie wątków.
+W kroku symulacji w scenariuszu 3 jest nią przebudowa listy komórek.
+Dla każdego języka i rozmiaru problemu wartość $s$ obliczono jako udział tej fazy w łącznym czasie kroków przy $P = 1$, bez pracy wykonywanej poza krokami, np.\ startu programu i wczytania danych.
 
 \section{Procedura eksperymentu}
+\label{sec:procedura}
+
+Pomiary prowadzi napisany w Pythonie skrypt \texttt{run\_benchmarks.py}.
+Jego praca jest podzielona na sześć faz, które można uruchamiać niezależnie od siebie:
+\begin{enumerate}
+  \item budowanie programów w obu językach,
+  \item generowanie danych wejściowych scenariuszy 2--4,
+  \item sprawdzenie poprawności wyników programów ze scenariusza 3,
+  \item pomiar czasu wykonania,
+  \item pomiar zajętości pamięci,
+  \item zapis logu GC programów w Javie.
+\end{enumerate}
+
+Czas wykonania mierzono w seriach po 13 przebiegów, z których pierwsze 3 są rozgrzewkowe, a do wyników wchodzi pozostałych 10.
+Każdy przebieg to nowy proces.
+Przebiegi rozgrzewkowe nie skracają więc rozgrzewania JVM w przebiegach mierzonych.
+W scenariuszu 3 taką serię wykonano dla każdego rozmiaru problemu i każdej liczby wątków~$P$.
+
+Do pomiaru RSS program uruchamiano 5 razy, już bez hyperfine i bez przebiegów rozgrzewkowych.
+Log GC pochodzi z jeszcze innego, pojedynczego przebiegu.
+Podczas pozostałych pomiarów jego zapis był wyłączony.
+W scenariuszu 3 pamięć i log GC zebrano tylko dla rozmiaru E1, a podane liczby przebiegów dotyczą osobno $P = 6$ i $P = 12$.
+
+Opóźnienia w scenariuszu 4 i czasy kroków w scenariuszu 3 mierzy sam program i na koniec zapisuje je do pliku.
+Rozkład opóźnień, mediany czasu faz oraz część sekwencyjna $s$ ze wzoru~\eqref{eq:amdahl} pochodzą z ostatniego przebiegu hyperfine.
+Wyjątkiem są percentyle czasu całego kroku.
+Obliczono je z kroków wszystkich 5 przebiegów mierzących RSS, ponieważ jeden przebieg ma zbyt mało kroków, aby wiarygodnie wyznaczyć p99.
+
+W scenariuszu 1 programy w Javie i w Ruście tworzą taki sam obraz, w scenariuszu 2 wybierają te same wiersze, a w scenariuszu 4 wykrywają tę samą liczbę anomalii.
+Wynik w scenariuszu 3 zależy dodatkowo od poprawnej współpracy wątków.
+Sprawdza go skrypt \texttt{validate\_scenario3.py}.
+Programy w obu językach są uruchamiane dla rozmiaru E1 przy $P = 1$ i $P = 12$, a ich wyniki muszą spełnić trzy kryteria:
+\begin{itemize}
+  \item całkowita energia układu, zapisywana co 10 kroków, ani razu nie odbiega od początkowej o $10^{-3}$ jej wartości lub więcej,
+  \item końcowe położenia cząstek są w danym języku identyczne dla obu wartości $P$,
+  \item końcowe położenia obliczone w Javie i w Ruście różnią się w każdej współrzędnej o mniej niż $10^{-6}$ (w jednostkach zredukowanych).
+\end{itemize}
+Jeżeli którekolwiek z nich nie jest spełnione, \texttt{run\_benchmarks.py} kończy działanie i nie przechodzi do faz pomiarowych.
