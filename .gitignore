@@ -18,3 +18,4 @@ __pycache__/
 .idea/dataSources.local.xml
 .idea/httpRequests/
 .venv/
+/auxil
